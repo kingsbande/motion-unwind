@@ -7,7 +7,8 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
         admin: fileURLToPath(new URL("./admin.html", import.meta.url)),
-        public: fileURLToPath(new URL("./public.html", import.meta.url))
+        public: fileURLToPath(new URL("./public.html", import.meta.url)),
+        secretSanta: fileURLToPath(new URL("./secret-santa.html", import.meta.url))
       }
     }
   }

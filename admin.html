@@ -72,6 +72,8 @@
   .evbar { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
   .evbar select { margin-bottom: 0; }
   .evmeta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+  .evmeta a { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border: 1.5px solid var(--gold); border-radius: 10px; color: var(--champagne); font-weight: 600; text-decoration: none; }
+  .evmeta a:hover { background: rgba(201,162,74,.15); }
   .pill { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--emerald); color: var(--cream); }
   .pill.closed { background: #e8e0cc; color: var(--muted); }
   .link { font-size: 14px; color: var(--muted); word-break: break-all; }
@@ -180,6 +182,7 @@
         <button id="toggleOpen"></button>
         <button id="copyLink">Copy sign-up link</button>
         <button id="copyDataLink">Copy public data link</button>
+        <a id="secretSantaLink" href="#" target="_blank" rel="noopener">Open Secret Santa</a>
       </div>
       <p class="link" id="linkText"></p>
       <p class="link" id="dataLinkText"></p>
@@ -439,6 +442,9 @@
       return;
     }
     text.textContent = window.location.origin + "/public.html?token=" + encodeURIComponent(data.share_token);
+    const secretSantaUrl = new URL(text.textContent);
+    secretSantaUrl.pathname = secretSantaUrl.pathname.replace(/public\.html$/, "secret-santa.html");
+    $("secretSantaLink").href = secretSantaUrl.href;
     button.disabled = false;
   }
 

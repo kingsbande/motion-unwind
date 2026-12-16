@@ -125,6 +125,16 @@
       </div>
     </section>
 
+    <section class="panel" id="secretSantaPanel" hidden>
+      <h2>Secret Santa pairs</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Location</th><th>Secret Santa</th><th>Gift recipient</th></tr></thead>
+          <tbody id="secretSantaPairs"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="panel">
       <div class="toolbar">
         <input type="search" id="search" placeholder="Search name or phone" aria-label="Search name or phone">
@@ -242,6 +252,21 @@
     filter.value = locations.has(selected) ? selected : "";
   }
 
+  function renderSecretSantaPairs(pairs) {
+    const body = $("secretSantaPairs");
+    body.replaceChildren();
+    pairs.forEach((pair) => {
+      const row = document.createElement("tr");
+      [pair.location, pair.giver, pair.recipient].forEach((value) => {
+        const cell = document.createElement("td");
+        cell.textContent = value || "";
+        row.append(cell);
+      });
+      body.append(row);
+    });
+    $("secretSantaPanel").hidden = pairs.length === 0;
+  }
+
   async function init() {
     if (!db) {
       $("status").textContent = "This page is not connected to Supabase.";
@@ -276,6 +301,7 @@
     const event = data.event;
     eventData = event;
     registrations = Array.isArray(data.registrations) ? data.registrations : [];
+    const pairs = Array.isArray(data.secret_santa_pairs) ? data.secret_santa_pairs : [];
     document.title = event.name + " registrations | Beacon Motion";
     $("eventName").textContent = event.name;
     $("eventSubtitle").textContent = event.subtitle || "";
@@ -299,6 +325,7 @@
     $("export").disabled = false;
     renderHeadcounts();
     renderRows();
+    renderSecretSantaPairs(pairs);
   }
 
   $("search").addEventListener("input", renderRows);
