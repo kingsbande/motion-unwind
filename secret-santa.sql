@@ -1,6 +1,6 @@
 -- Location-based Secret Santa draws.
 -- Run in Supabase > SQL Editor after public-data.sql.
--- Safe to rerun to add one-time reveals and public Secret Santa pair reporting.
+-- Safe to rerun to add one-time reveals and Secret Santa pair links.
 
 begin;
 
@@ -24,6 +24,12 @@ create table if not exists public.secret_santa_assignments (
 
 alter table public.secret_santa_assignments
   add column if not exists revealed_at timestamptz;
+
+alter table public.event_public_links
+  add column if not exists secret_santa_token uuid not null default gen_random_uuid();
+
+create unique index if not exists event_public_links_secret_santa_token_key
+  on public.event_public_links (secret_santa_token);
 
 alter table public.secret_santa_draws enable row level security;
 alter table public.secret_santa_assignments enable row level security;
@@ -276,8 +282,65 @@ as $$
       )
       from public.registrations r
       where r.event_id = e.id
-    ), '[]'::jsonb),
-    'secret_santa_pairs', coalesce((
+    ), '[]'::jsonb)
+  )
+  from public.event_public_links l
+  join public.events e on e.id = l.event_id
+  where l.share_token = p_share_token;
+$$;
+
+create or replace function public.get_admin_secret_santa_pairs(p_event_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_pairs jsonb;
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception 'Admin access required.';
+  end if;
+
+  select coalesce(jsonb_agg(
+    jsonb_build_object(
+      'location', case
+        when giver.attendance_type = 'online' then 'Online: ' || btrim(giver.joining_from)
+        else btrim(giver.city)
+      end,
+      'giver', giver.full_name,
+      'recipient', recipient.full_name
+    )
+    order by
+      case
+        when giver.attendance_type = 'online' then 'Online: ' || btrim(giver.joining_from)
+        else btrim(giver.city)
+      end,
+      lower(giver.full_name),
+      lower(recipient.full_name)
+  ), '[]'::jsonb)
+    into v_pairs
+    from public.secret_santa_draws d
+    join public.secret_santa_assignments a on a.draw_id = d.id
+    join public.registrations giver on giver.id = a.giver_registration_id
+    join public.registrations recipient on recipient.id = a.recipient_registration_id
+    where d.event_id = p_event_id;
+
+  return v_pairs;
+end;
+$$;
+
+create or replace function public.get_secret_santa_pairs_by_token(p_secret_token uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select jsonb_build_object(
+    'event_name', e.name,
+    'pairs', coalesce((
       select jsonb_agg(
         jsonb_build_object(
           'location', case
@@ -287,7 +350,13 @@ as $$
           'giver', giver.full_name,
           'recipient', recipient.full_name
         )
-        order by lower(giver.full_name), lower(recipient.full_name)
+        order by
+          case
+            when giver.attendance_type = 'online' then 'Online: ' || btrim(giver.joining_from)
+            else btrim(giver.city)
+          end,
+          lower(giver.full_name),
+          lower(recipient.full_name)
       )
       from public.secret_santa_draws d
       join public.secret_santa_assignments a on a.draw_id = d.id
@@ -298,14 +367,18 @@ as $$
   )
   from public.event_public_links l
   join public.events e on e.id = l.event_id
-  where l.share_token = p_share_token;
+  where l.secret_santa_token = p_secret_token;
 $$;
 
 revoke all on function public.get_secret_santa_participants(uuid) from public;
 revoke all on function public.get_secret_santa_assignment(uuid, uuid) from public;
 revoke all on function public.get_public_event_data(uuid) from public;
+revoke all on function public.get_admin_secret_santa_pairs(uuid) from public;
+revoke all on function public.get_secret_santa_pairs_by_token(uuid) from public;
 grant execute on function public.get_secret_santa_participants(uuid) to anon, authenticated;
 grant execute on function public.get_secret_santa_assignment(uuid, uuid) to anon, authenticated;
 grant execute on function public.get_public_event_data(uuid) to anon, authenticated;
+grant execute on function public.get_admin_secret_santa_pairs(uuid) to authenticated;
+grant execute on function public.get_secret_santa_pairs_by_token(uuid) to anon, authenticated;
 
 commit;
